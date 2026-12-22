@@ -1,13 +1,13 @@
 # The Mask
 
-Máscara de lectura flotante independiente para Android. Iteración 1 — 0.1.0 de prueba.
+Máscara de lectura flotante independiente para Android. Iteración 1 — 0.1.1 de prueba.
 
 ## Cómo probar
 
 1. Instala la APK de prueba en un teléfono Android 8.0 o superior.
 2. Abre The Mask y concede el permiso Mostrar sobre otras aplicaciones. En Android 13+ permite la notificación para disponer de los controles.
 3. Configura ancho, altura, color y opacidad. Activa la máscara; The Mask pasa al fondo. Abre un lector PDF/EPUB o navegador.
-4. Desplaza la guía roja; al soltarla regresa al centro horizontal. Los gestos en la franja libre se envían por Android directamente al lector.
+4. Elige uno, dos o tres puntos, todos a la misma altura y separados de la apertura. Arrastra cualquiera; al alcanzar el final y soltar, la guía vuelve arriba sin pasar página por sí sola. Los gestos en la franja libre se envían por Android directamente al lector.
 5. En modo concentrado los paneles bloquean los toques. En modo interactivo los paneles son no táctiles y su opacidad se limita según el sistema (el punto rojo sigue recibiendo su propio gesto).
 6. Pausa o cierra desde la notificación; al bloquear la pantalla se pausa y no vuelve a mostrarse hasta activarla manualmente.
 7. Comprueba rotación, cambio de app, cierre y reapertura. La aplicación recuerda los ajustes, no el texto ni los documentos del lector.

@@ -53,6 +53,18 @@ class MainActivity : Activity() {
         slider("Altura de franja",32,240,prefs.height," dp"){prefs.height=it}
         slider("Ancho de franja",60,100,prefs.width,"%"){prefs.width=it}
         slider("Opacidad",0,100,prefs.opacity,"%"){prefs.opacity=it}
+        label("Puntos rojos",20f)
+        val choices=RadioGroup(this).apply { orientation=RadioGroup.HORIZONTAL;root.addView(this) }
+        for(n in 1..3){
+            val item=RadioButton(this).apply{id=View.generateViewId();text=n.toString();tag=n;setTextColor(Color.WHITE)}
+            choices.addView(item,RadioGroup.LayoutParams(0,dp(48),1f))
+            if(n==prefs.points)choices.check(item.id)
+        }
+        choices.setOnCheckedChangeListener{group,id->
+            val value=group.findViewById<RadioButton>(id)?.tag as? Int
+            if(value!=null)prefs.points=value
+        }
+        label("Arrastra cualquiera. Al llegar abajo y soltar, la guía vuelve arriba; pasa página tú mismo en el lector.")
         label("Color de máscara")
         val colors=intArrayOf(Color.BLACK,0xff191e30.toInt(),0xff342a20.toInt(),0xff183326.toInt(),Color.GRAY)
         val names=arrayOf("Negro","Azul noche","Sepia","Verde","Gris","Personalizado")

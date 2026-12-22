@@ -28,13 +28,13 @@ class MaskService : Service() {
     private lateinit var prefs:Prefs
     private lateinit var nm:NotificationManager
     private val panels=mutableListOf<View>()
-    private var handle:View?=null
+    private val handles=mutableListOf<View>()
+    private var dragOwner:View?=null
+    private var dragTravel=0
     private var area=Box(0,0,1,1)
     private var center=0.5f
-    private var gx=0.5f
     private var dragStartY=0f
     private var dragStartCenter=0f
-    private var dragging=false
     private var foreground=false
     private var registered=false
     private var notificationBlocked=false
@@ -107,25 +107,46 @@ class MaskService : Service() {
     }
     private fun show(){
         removeWindows()
-        area=displayArea();center=prefs.center;gx=0.5f
+        area=displayArea();center=prefs.center
         try{
             repeat(4){panels.add(View(this).apply{setBackgroundColor(prefs.color);importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO})}
-            handle=FrameLayout(this).apply{
-                contentDescription="Guía de lectura; arrastra para mover"
-                val dot=View(this@MaskService).apply{
-                    background=GradientDrawable().apply{shape=GradientDrawable.OVAL;setColor(0xffff4747.toInt());setStroke(dp(1),Color.WHITE)}
-                    importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                }
-                addView(dot,FrameLayout.LayoutParams(dp(23),dp(23),Gravity.CENTER))
-                // Only the guide receives its own touch stream. No gesture forwarding.
-                setOnTouchListener{_,event->
-                    when(event.actionMasked){
-                        MotionEvent.ACTION_DOWN -> {dragging=true;dragStartY=event.rawY;dragStartCenter=center;true}
-                        MotionEvent.ACTION_MOVE -> {if(dragging){center=(dragStartCenter+(event.rawY-dragStartY)/area.h).coerceIn(0f,1f);gx=((event.rawX-area.x)/area.w).coerceIn(0f,1f);render()};true}
-                        MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL -> {dragging=false;gx=0.5f;prefs.center=center;render();true}
-                        else -> true
+            val count=geometry().guides.size
+            repeat(count){index->
+                val handle=FrameLayout(this).apply{
+                    contentDescription="Guía de lectura ${index+1}; arrastra para mover"
+                    val dot=View(this@MaskService).apply{
+                        background=GradientDrawable().apply{shape=GradientDrawable.OVAL;setColor(0xffff4747.toInt());setStroke(dp(1),Color.WHITE)}
+                        importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    }
+                    addView(dot,FrameLayout.LayoutParams(dp(23),dp(23),Gravity.CENTER))
+                    setOnTouchListener{view,event->
+                        when(event.actionMasked){
+                            MotionEvent.ACTION_DOWN -> {
+                                if(dragOwner==null){
+                                    dragOwner=view;dragStartY=event.rawY;dragStartCenter=center;dragTravel=geometry().travel
+                                }
+                                true
+                            }
+                            MotionEvent.ACTION_MOVE -> {
+                                if(dragOwner===view){center=MaskGeometry.drag(dragStartCenter,event.rawY-dragStartY,dragTravel);render()}
+                                true
+                            }
+                            MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL -> {
+                                if(dragOwner===view){
+                                    val released=event.actionMasked==MotionEvent.ACTION_UP
+                                    val delta=event.rawY-dragStartY
+                                    if(released)center=MaskGeometry.drag(dragStartCenter,delta,dragTravel)
+                                    center=MaskGeometry.finish(center,dragTravel,delta>ViewConfiguration.get(this@MaskService).scaledTouchSlop,released)
+                                    prefs.center=center;dragOwner=null;render()
+                                    if(released)view.performClick()
+                                }
+                                true
+                            }
+                            else -> true
+                        }
                     }
                 }
+                handles.add(handle)
             }
             if(render()){active=true;publish()}
         }catch(_:RuntimeException){pause();stopSelf()}
@@ -146,23 +167,24 @@ class MaskService : Service() {
         if(empty)lp.flags=lp.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
         if(view.parent==null)wm.addView(view,lp) else wm.updateViewLayout(view,lp)
     }
+    private fun geometry()=MaskGeometry.layout(area,center,prefs.width/100f,dp(prefs.height),dp(40),prefs.points,dp(4))
     private fun render():Boolean{
         if(!Settings.canDrawOverlays(this)){pause();stopSelf();return false}
         val maxAlpha=if(Build.VERSION.SDK_INT>=31)getSystemService(InputManager::class.java).maximumObscuringOpacityForTouch else 1f
         val alpha=MaskGeometry.alpha(prefs.opacity/100f,prefs.pass,maxAlpha)
-        val l=MaskGeometry.layout(area,center,prefs.width/100f,dp(prefs.height),dp(40),gx)
+        val l=geometry()
         try{
             // Non-overlapping rectangles: exactly one mask at any covered point.
             l.panels.forEachIndexed{idx,b->position(panels[idx],b,false,alpha)}
-            handle?.let{position(it,l.guide,true,1f)}
+            l.guides.forEachIndexed{index,b->position(handles[index],b,true,1f)}
             return true
         }catch(_:RuntimeException){pause();stopSelf();return false}
     }
     private fun removeWindows(){
-        handle?.let{if(it.parent!=null)runCatching{wm.removeViewImmediate(it)}}
-        handle=null
+        handles.forEach{if(it.parent!=null)runCatching{wm.removeViewImmediate(it)}}
+        handles.clear();dragOwner=null
         panels.forEach{if(it.parent!=null)runCatching{wm.removeViewImmediate(it)}}
-        panels.clear();dragging=false
+        panels.clear()
     }
     private fun pause(){removeWindows();active=false;publish()}
     override fun onConfigurationChanged(newConfig:Configuration){

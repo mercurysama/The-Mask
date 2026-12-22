@@ -3,6 +3,9 @@ import android.content.Context
 import android.graphics.Color
 class Prefs(context: Context) {
     private val p=context.getSharedPreferences("mask",Context.MODE_PRIVATE)
+    var points:Int
+        get()=p.getInt("points",1).coerceIn(1,3)
+        set(v){p.edit().putInt("points",v.coerceIn(1,3)).apply()}
     var center:Float
         get()=p.getFloat("center",0.48f).coerceIn(0f,1f)
         set(v){p.edit().putFloat("center",v.coerceIn(0f,1f)).apply()}
