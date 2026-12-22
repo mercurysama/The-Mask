@@ -60,3 +60,6 @@ fun cycleAxis(values:List<Long>):CycleAxis{
     val ceiling=if(step>Long.MAX_VALUE/intervals)Long.MAX_VALUE else step*intervals
     return CycleAxis(step,ceiling)
 }
+
+// A reminder is issued only for a cycle that was actually recorded.
+fun cycleReminderDuration(enabled:Boolean,accepted:Boolean):Long?=if(enabled&&accepted)60L else null

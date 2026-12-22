@@ -85,6 +85,7 @@ class MaskService : Service() {
         val accepted=cycle&&!c.expired
         if(accepted)cycles++
         store.record(id,System.currentTimeMillis(),delta,accepted)
+        cycleReminderDuration(prefs.cycleReminder,accepted)?.let{vibratePulse(it)}
     }
     private fun startReading(){
         if(sessionId==null){
@@ -108,7 +109,7 @@ class MaskService : Service() {
             val text="${readingDuration(summary.elapsed)} · $cycles ciclos · Hoy: ${days.last().cycles}"
             val open=PendingIntent.getActivity(this,12,Intent(this,MainActivity::class.java).setAction(SUMMARY).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             if(timed){
-                vibrateComplete()
+                vibratePulse(280)
                 nm.notify(RESULT_ID,Notification.Builder(this,RESULT_CHANNEL).setSmallIcon(R.drawable.ic_mask).setContentTitle("Tiempo de lectura cumplido").setContentText(text).setStyle(Notification.BigTextStyle().bigText(text)).setContentIntent(open).setAutoCancel(true).setVisibility(Notification.VISIBILITY_PRIVATE).build())
                 // End this session, then leave an explicit result on top of the reader.
                 sessionId=null;clock=null;cycles=0;continueUntimed=true;ending=false
@@ -123,11 +124,11 @@ class MaskService : Service() {
         sendBroadcast(Intent(SUMMARY).setPackage(packageName));stopSelf()
     }
     @Suppress("DEPRECATION")
-    private fun vibrateComplete(){
+    private fun vibratePulse(durationMs:Long){
         runCatching{
             val vibrator=if(Build.VERSION.SDK_INT>=31)getSystemService(VibratorManager::class.java).defaultVibrator
                 else getSystemService(Vibrator::class.java)
-            if(vibrator.hasVibrator())vibrator.vibrate(VibrationEffect.createOneShot(280,VibrationEffect.DEFAULT_AMPLITUDE))
+            if(vibrator.hasVibrator())vibrator.vibrate(VibrationEffect.createOneShot(durationMs,VibrationEffect.DEFAULT_AMPLITUDE))
         }
     }
     private fun showResult(summary:Result):Boolean{

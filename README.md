@@ -1,6 +1,6 @@
 # The Mask
 
-Máscara de lectura flotante independiente para Android. Iteración 2 — 0.2.3 de prueba.
+Máscara de lectura flotante independiente para Android. Iteración 2 — 0.2.4 de prueba (compilación 8). Basada en 0.2.3, sin el servicio de accesibilidad experimental.
 
 ## Cómo probar
 
@@ -16,6 +16,7 @@ El sistema o la aplicación que queda debajo puede bloquear las superposiciones 
 
 ## Sesiones y estadísticas
 
+- «Vibrar al completar un ciclo» es opcional y está apagado por defecto. Al registrar un ciclo válido produce un pulso de 60 ms si Android lo permite; no cambia la página, no activa el temporizador y no vibra con un gesto parcial o cancelado. La configuración se conserva en el dispositivo. La vibración de fin de temporizador (280 ms) es independiente.
 - Un ciclo se acredita únicamente al alcanzar el límite inferior y soltar tras un desplazamiento hacia abajo. Los tres puntos comparten contador; cancelar o soltar a media página no suma. No equivale necesariamente a una página.
 - La sesión empieza al mostrar la máscara. El reloj monotónico cuenta únicamente el tiempo visible; ocultarla, bloquear el teléfono o entrar en ajustes lo pausa. Volver a mostrarla continúa esa sesión.
 - Temporizador opcional (apagado por defecto, 5–60 minutos, inicial 15). Se configura antes de una nueva sesión; doble toque sobre el control mientras lees: apaga el temporizador sin ocultar la máscara; otro doble toque lo reinicia desde el tiempo configurado. El reloj general y los ciclos no se reinician. Al llegar al límite, emite una vibración breve de 280 ms (si el dispositivo lo permite), se cierra la sesión y se muestra el resumen flotante con gráfica; Cerrar deja el botón disponible para una nueva sesión sin temporizador. La notificación permite recuperar el resumen si la superposición no está permitida. No cierra ni modifica el lector.

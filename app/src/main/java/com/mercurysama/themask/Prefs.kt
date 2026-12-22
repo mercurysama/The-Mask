@@ -24,6 +24,9 @@ class Prefs(context: Context) {
     var extendBottom:Boolean
         get()=p.getBoolean("extendBottom",false)
         set(v){p.edit().putBoolean("extendBottom",v).apply()}
+    var cycleReminder:Boolean
+        get()=p.getBoolean("cycleReminder",false)
+        set(v){p.edit().putBoolean("cycleReminder",v).apply()}
     var timed:Boolean
         get()=p.getBoolean("timed",false)
         set(v){p.edit().putBoolean("timed",v).apply()}

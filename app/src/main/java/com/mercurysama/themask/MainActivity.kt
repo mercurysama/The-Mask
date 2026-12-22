@@ -75,6 +75,9 @@ class MainActivity : Activity() {
         val extend=Switch(this).apply{text="Mostrar últimas líneas";isChecked=prefs.extendBottom;setTextColor(Color.WHITE);root.addView(this)}
         extend.setOnCheckedChangeListener{_,checked->prefs.extendBottom=checked}
         label("Al llevar un punto hasta abajo, amplía la franja hasta el borde inferior mientras lo mantienes pulsado. Al soltar, vuelve arriba con su altura habitual.")
+        val reminder=Switch(this).apply{text="Vibrar al completar un ciclo";isChecked=prefs.cycleReminder;setTextColor(Color.WHITE);root.addView(this)}
+        reminder.setOnCheckedChangeListener{_,checked->prefs.cycleReminder=checked}
+        label("Un pulso breve te recuerda cambiar de página manualmente. No controla el lector ni modifica el temporizador.")
         label("Sesión de lectura",20f)
         val timed=Switch(this).apply{text="Temporizador";isChecked=prefs.timed;setTextColor(Color.WHITE);root.addView(this)}
         timed.setOnCheckedChangeListener{_,checked->prefs.timed=checked}

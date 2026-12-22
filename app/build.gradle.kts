@@ -9,8 +9,8 @@ android {
         applicationId = "com.mercurysama.themask"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "0.2.3"
+        versionCode = 8
+        versionName = "0.2.4"
     }
     val devKey = System.getenv("THE_MASK_DEBUG_KEYSTORE")
     if (!devKey.isNullOrBlank()) {

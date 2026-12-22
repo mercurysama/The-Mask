@@ -6,6 +6,12 @@ import java.time.Instant
 import java.time.ZoneId
 
 class ReadingSessionTest {
+    @Test fun cycleReminderIsOptionalAndOnlyForRecordedCycles(){
+        assertEquals(60L,cycleReminderDuration(true,true))
+        assertNull(cycleReminderDuration(false,true))
+        assertNull(cycleReminderDuration(true,false))
+        assertNull(cycleReminderDuration(false,false))
+    }
     @Test fun startsOnlyOnResumeAndExcludesPausedTime(){
         val c=ReadingClock(null)
         assertEquals(0L,c.checkpoint(50_000))
