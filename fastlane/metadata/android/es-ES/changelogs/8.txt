@@ -1,0 +1,1 @@
+Primera publicación preliminar: guía flotante, estadísticas, temporizador y vibración opcional de fin de ciclo. Cambio de página manual, sin Accesibilidad.

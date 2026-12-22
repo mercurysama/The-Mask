@@ -49,3 +49,9 @@ Si Gradle no puede resolver dependencias, tools/build-local.sh construye la APK 
 - Pruebas JUnit del cálculo de la franja, límites, distribución sin solapamiento, opacidad, ciclos, tiempo activo/pausa, tope temporal y cambio de día.
 - Validación en teléfono todavía necesaria: gestos reales, rotación, controles de notificación, revocación de permisos, suspensión por bloqueo, ahorro de batería y compatibilidad de cada lector.
 - Fuera de alcance: palabras por minuto o conteo real de páginas, Pomodoro, biblioteca, gamificación, captura de textos, arranque automático y gestos de páginas sintetizados.
+
+## Licencia
+
+El código de The Mask se distribuye bajo [GNU GPL v3](LICENSE) (GPL-3.0-only). Kotlin y otras dependencias conservan sus propias licencias; consulta [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+El proyecto todavía no se ha admitido en F-Droid. La compilación preliminar de GitHub no es una garantía de reproducibilidad con F-Droid.

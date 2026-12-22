@@ -1,0 +1,1 @@
+First pre-release: floating guide, statistics, timer and optional end-of-cycle vibration. Manual page changes, no accessibility service.
