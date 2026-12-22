@@ -4,6 +4,9 @@ import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
@@ -17,12 +20,23 @@ class MainActivity : Activity() {
     private lateinit var prefs: Prefs
     private lateinit var status: TextView
     private lateinit var start: Button
+    private lateinit var history:LinearLayout
+    private lateinit var store:ReadingStore
+    private var pendingSummary=false
+    private var exitAfterSummary=false
+    private var receiverRegistered=false
+    private val summaryReceiver=object:BroadcastReceiver(){
+        override fun onReceive(context:Context,intent:Intent){
+            refreshHistory()
+            if(pendingSummary){pendingSummary=false;showSummary(exitAfterSummary)}
+        }
+    }
     private fun dp(n:Int)=(n*resources.displayMetrics.density).toInt()
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Allow the OS to hide overlays over this app's own configuration and sensitive actions.
         if(Build.VERSION.SDK_INT>=31) window.setHideOverlayWindows(true)
-        prefs=Prefs(this)
+        prefs=Prefs(this);store=ReadingStore(this)
         val root=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL;setPadding(dp(20),dp(20),dp(20),dp(24));setBackgroundColor(0xff171719.toInt()) }
         val scroll=ScrollView(this).apply { addView(root); fitsSystemWindows=true }
         setContentView(scroll)
@@ -32,9 +46,9 @@ class MainActivity : Activity() {
         label("Una guía para leer en cualquier lector compatible.",16f)
         status=label("")
         button("Permitir mostrar sobre otras apps") { permission() }
-        start=button("Activar máscara") { activate() }
+        start=button("Activar botón flotante") { activate() }
         button("Pausar máscara") { command(MaskService.PAUSE) }
-        button("Cerrar máscara") { stopService(Intent(this,MaskService::class.java));refresh() }
+        button("Finalizar sesión y ver estadísticas") { finishReading(false) }
         label("Modo de interacción",20f)
         val mode=Switch(this).apply { text="Pantalla interactiva";isChecked=prefs.pass;setTextColor(Color.WHITE);root.addView(this) }
         val explain=label("")
@@ -53,6 +67,11 @@ class MainActivity : Activity() {
         slider("Altura de franja",32,240,prefs.height," dp"){prefs.height=it}
         slider("Ancho de franja",60,100,prefs.width,"%"){prefs.width=it}
         slider("Opacidad",0,100,prefs.opacity,"%"){prefs.opacity=it}
+        label("Sesión de lectura",20f)
+        val timed=Switch(this).apply{text="Temporizador";isChecked=prefs.timed;setTextColor(Color.WHITE);root.addView(this)}
+        timed.setOnCheckedChangeListener{_,checked->prefs.timed=checked}
+        slider("Tiempo de lectura",5,60,prefs.minutes," min"){prefs.minutes=it}
+        label("El tiempo y los ciclos se registran mientras la máscara está visible, con o sin temporizador. Los ajustes de tiempo se aplican a la próxima sesión.")
         label("Puntos rojos",20f)
         val choices=RadioGroup(this).apply { orientation=RadioGroup.HORIZONTAL;root.addView(this) }
         for(n in 1..3){
@@ -84,15 +103,80 @@ class MainActivity : Activity() {
         }
         button("Centrar guía") {prefs.center=0.48f;Toast.makeText(this,"Posición restablecida",Toast.LENGTH_SHORT).show()}
         label("La máscara no captura la pantalla, ni lee los libros. Para cambiar de aplicación utiliza Inicio o Recientes. No se activa sola después del bloqueo.")
-        refresh()
+        label("Estadísticas",24f)
+        history=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;root.addView(this)}
+        refresh();refreshHistory()
     }
     override fun onResume() {
         super.onResume()
-        if(MaskService.active) command(MaskService.PAUSE)
-        if(::status.isInitialized) refresh()
+        if(MaskService.running) command(MaskService.PAUSE)
+        if(::status.isInitialized){refresh();refreshHistory()}
+        when(intent.action){
+            MaskService.FINISH->{intent.action=null;confirmFinish(false)}
+            MaskService.SUMMARY->{intent.action=null;showSummary(false)}
+        }
+    }
+    override fun onStart(){
+        super.onStart()
+        if(Build.VERSION.SDK_INT>=33)registerReceiver(summaryReceiver,IntentFilter(MaskService.SUMMARY),Context.RECEIVER_NOT_EXPORTED)
+        else @Suppress("DEPRECATION") registerReceiver(summaryReceiver,IntentFilter(MaskService.SUMMARY))
+        receiverRegistered=true
+    }
+    override fun onStop(){if(receiverRegistered){unregisterReceiver(summaryReceiver);receiverRegistered=false};super.onStop()}
+    override fun onDestroy(){store.close();super.onDestroy()}
+    override fun onNewIntent(intent:Intent){super.onNewIntent(intent);setIntent(intent)}
+    @Suppress("DEPRECATION")
+    override fun onBackPressed(){if(MaskService.running)confirmFinish(true) else showSummary(true)}
+    private fun confirmFinish(exit:Boolean){
+        AlertDialog.Builder(this).setTitle("Finalizar lectura").setMessage("¿Terminar la sesión y consultar las estadísticas?")
+            .setNegativeButton("Cancelar",null).setPositiveButton("Finalizar"){_,_->finishReading(exit)}.show()
+    }
+    private fun finishReading(exit:Boolean){
+        if(MaskService.running){pendingSummary=true;exitAfterSummary=exit;command(MaskService.STOP)}
+        else showSummary(exit)
+    }
+    private fun showSummary(exit:Boolean){
+        val days=store.days();val today=days.last();val yesterday=days[days.lastIndex-1]
+        val last=store.sessions(1).firstOrNull()
+        val session=last?.let{"Última sesión: ${readingDuration(it.elapsed)} · ${it.cycles} ciclos\n\n"}?:"Sin sesiones registradas.\n\n"
+        val diff=today.cycles-yesterday.cycles
+        val message=session+"Hoy: ${readingDuration(today.elapsed)} · ${today.cycles} ciclos\nAyer: ${yesterday.cycles} ciclos\nDiferencia: ${if(diff>0)"+$diff" else diff.toString()} ciclos"
+        refreshHistory()
+        AlertDialog.Builder(this).setTitle("Resumen de lectura").setMessage(message)
+            .setPositiveButton(if(exit)"Salir" else "Aceptar"){_,_->if(exit)finish()}
+            .apply{if(exit)setNegativeButton("Volver",null)}.show()
+    }
+    private fun refreshHistory(){
+        if(!::history.isInitialized)return
+        history.removeAllViews()
+        fun line(s:String):TextView=TextView(this).apply{text=s;textSize=15f;setTextColor(Color.WHITE);setPadding(0,dp(5),0,dp(5))}
+        val days=store.days();val top=days.maxOf{it.cycles}.coerceAtLeast(1)
+        val today=days.last();val yesterday=days[days.lastIndex-1]
+        history.addView(line("Hoy: ${today.cycles} ciclos · ${readingDuration(today.elapsed)}"))
+        history.addView(line("Ayer: ${yesterday.cycles} ciclos · ${readingDuration(yesterday.elapsed)}"))
+        history.addView(line("Ciclos por día · últimos 7 días"))
+        fun barRow(label:String,cycles:Long,max:Long,labelWidth:Int){
+            val row=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=android.view.Gravity.CENTER_VERTICAL}
+            row.addView(line(label),LinearLayout.LayoutParams(dp(labelWidth),-2))
+            val chart=FrameLayout(this).apply{setBackgroundColor(0xff36363a.toInt())}
+            val bar=View(this).apply{setBackgroundColor(0xffef5350.toInt())}
+            chart.addView(bar,FrameLayout.LayoutParams(0,-1))
+            chart.post {bar.layoutParams=FrameLayout.LayoutParams((chart.width*(cycles.toDouble()/max)).toInt(),-1)}
+            row.addView(chart,LinearLayout.LayoutParams(0,dp(14),1f))
+            row.addView(line("  $cycles"),LinearLayout.LayoutParams(dp(58),-2))
+            history.addView(row)
+        }
+        days.forEach{day->barRow(day.label.takeLast(5),day.cycles,top,57)}
+        history.addView(line("Ciclos por sesión · últimas 7"))
+        val sessions=store.sessions()
+        if(sessions.isEmpty())history.addView(line("Todavía no hay sesiones."))
+        val recent=sessions.take(7);val maxSession=recent.maxOfOrNull{it.cycles}?.coerceAtLeast(1)?:1
+        recent.asReversed().forEach{barRow(it.label.drop(5),it.cycles,maxSession,112)}
+        history.addView(line("Historial de sesiones"))
+        sessions.forEach{history.addView(line("${it.label} · ${it.cycles} ciclos · ${readingDuration(it.elapsed)}"))}
     }
     private fun permission(){startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:$packageName")))}
-    private fun refresh(){status.text=if(!Settings.canDrawOverlays(this))"Permiso de superposición pendiente." else "Permiso concedido. Activa la guía y abre tu lector."}
+    private fun refresh(){status.text=if(!Settings.canDrawOverlays(this))"Permiso de superposición pendiente." else "Permiso concedido. Activa el botón y abre tu lector."}
     private fun command(action:String){if(MaskService.running) startService(Intent(this,MaskService::class.java).setAction(action))}
     private fun activate(){
         if(!Settings.canDrawOverlays(this)){permission();return}
@@ -101,7 +185,7 @@ class MainActivity : Activity() {
         }
         val nm=getSystemService(android.app.NotificationManager::class.java)
         if(!nm.areNotificationsEnabled()){Toast.makeText(this,"Habilita las notificaciones para poder cerrar la máscara.",Toast.LENGTH_LONG).show();return}
-        val i=Intent(this,MaskService::class.java).setAction(MaskService.SHOW)
+        val i=Intent(this,MaskService::class.java).setAction(MaskService.ARM)
         startForegroundService(i)
         moveTaskToBack(true)
     }

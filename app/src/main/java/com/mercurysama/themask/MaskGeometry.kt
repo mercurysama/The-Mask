@@ -26,8 +26,11 @@ object MaskGeometry {
     fun drag(start:Float,delta:Float,travel:Int):Float =
         if(travel<=0)0f else (start+delta/travel).coerceIn(0f,1f)
 
+    fun completedCycle(position:Float,travel:Int,movedDown:Boolean,released:Boolean):Boolean =
+        released&&movedDown&&travel>0&&position>=1f
+
     fun finish(position:Float,travel:Int,movedDown:Boolean,released:Boolean):Float =
-        if(released&&movedDown&&travel>0&&position>=1f)0f else position.coerceIn(0f,1f)
+        if(completedCycle(position,travel,movedDown,released))0f else position.coerceIn(0f,1f)
 
     fun alpha(requested:Float, pass:Boolean, limit:Float):Float =
         if(pass) requested.coerceIn(0f,1f).coerceAtMost((limit-0.01f).coerceIn(0f,1f)) else requested.coerceIn(0f,1f)

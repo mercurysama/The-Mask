@@ -1,18 +1,26 @@
 # The Mask
 
-Máscara de lectura flotante independiente para Android. Iteración 1 — 0.1.1 de prueba.
+Máscara de lectura flotante independiente para Android. Iteración 2 — 0.2.0 de prueba.
 
 ## Cómo probar
 
 1. Instala la APK de prueba en un teléfono Android 8.0 o superior.
 2. Abre The Mask y concede el permiso Mostrar sobre otras aplicaciones. En Android 13+ permite la notificación para disponer de los controles.
-3. Configura ancho, altura, color y opacidad. Activa la máscara; The Mask pasa al fondo. Abre un lector PDF/EPUB o navegador.
+3. Configura ancho, altura, color y opacidad. Activa el botón flotante; The Mask pasa al fondo sin oscurecer nada. Abre un lector PDF/EPUB o navegador, elige un libro y toca el botón rojo de reproducción. Arrastra el botón para cambiarlo de posición; al tocar pausa se oculta la máscara.
 4. Elige uno, dos o tres puntos, todos a la misma altura y separados de la apertura. Arrastra cualquiera; al alcanzar el final y soltar, la guía vuelve arriba sin pasar página por sí sola. Los gestos en la franja libre se envían por Android directamente al lector.
-5. En modo concentrado los paneles bloquean los toques. En modo interactivo los paneles son no táctiles y su opacidad se limita según el sistema (el punto rojo sigue recibiendo su propio gesto).
-6. Pausa o cierra desde la notificación; al bloquear la pantalla se pausa y no vuelve a mostrarse hasta activarla manualmente.
-7. Comprueba rotación, cambio de app, cierre y reapertura. La aplicación recuerda los ajustes, no el texto ni los documentos del lector.
+5. El modo interactivo es predeterminado para instalaciones nuevas; las preferencias explícitas anteriores se conservan. En modo concentrado los paneles bloquean los toques. En modo interactivo los paneles son no táctiles y su opacidad se limita según el sistema (el punto rojo sigue recibiendo su propio gesto).
+6. Pausa o finaliza desde la notificación; al bloquear la pantalla se pausa y no vuelve a mostrarse hasta activarla manualmente.
+7. Comprueba rotación, cambio de app, cierre y reapertura. La aplicación recuerda los ajustes, las sesiones y los ciclos, no el texto ni los documentos del lector.
 
 El sistema o la aplicación que queda debajo puede bloquear las superposiciones o los gestos por seguridad. No se intenta evadir esas protecciones. No se usa captura de pantalla, AccessibilityService, inyección de eventos, root ni acceso a Internet.
+
+## Sesiones y estadísticas
+
+- Un ciclo se acredita únicamente al alcanzar el límite inferior y soltar tras un desplazamiento hacia abajo. Los tres puntos comparten contador; cancelar o soltar a media página no suma. No equivale necesariamente a una página.
+- La sesión empieza al mostrar la máscara. El reloj monotónico cuenta únicamente el tiempo visible; ocultarla, bloquear el teléfono o entrar en ajustes lo pausa. Volver a mostrarla continúa esa sesión.
+- Temporizador opcional (apagado por defecto, 5–60 minutos, inicial 15). Se configura antes de una nueva sesión; al llegar al límite, se detiene la máscara y una notificación abre el resumen. No cierra ni modifica el lector.
+- Finalizar desde ajustes o la notificación permite consultar el resumen, los totales de hoy y ayer, un gráfico de siete días y sesiones recientes. SQLite local conserva cada ciclo y los incrementos de tiempo por segundo; un cierre forzoso no puede mostrar diálogos pero conserva los últimos incrementos confirmados.
+- Los tiempos se asignan al día local, incluso al cruzar medianoche. El programa no lee el libro, no intenta identificar el lector y no requiere red.
 
 ## Arquitectura
 
@@ -30,6 +38,6 @@ Si Gradle no puede resolver dependencias, tools/build-local.sh construye la APK 
 
 ## Verificación
 
-- Pruebas JUnit del cálculo de la franja, límites, distribución sin solapamiento y opacidad permitida.
+- Pruebas JUnit del cálculo de la franja, límites, distribución sin solapamiento, opacidad, ciclos, tiempo activo/pausa, tope temporal y cambio de día.
 - Validación en teléfono todavía necesaria: gestos reales, rotación, controles de notificación, revocación de permisos, suspensión por bloqueo, ahorro de batería y compatibilidad de cada lector.
-- Fuera de alcance: estadísticas de lectura, Pomodoro, biblioteca, gamificación, captura de textos, arranque automático y gestos de páginas sintetizados.
+- Fuera de alcance: palabras por minuto o conteo real de páginas, Pomodoro, biblioteca, gamificación, captura de textos, arranque automático y gestos de páginas sintetizados.

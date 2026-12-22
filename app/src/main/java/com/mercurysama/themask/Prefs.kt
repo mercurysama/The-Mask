@@ -19,8 +19,20 @@ class Prefs(context: Context) {
         get()=p.getInt("opacity",100).coerceIn(0,100)
         set(v){p.edit().putInt("opacity",v).apply()}
     var pass:Boolean
-        get()=p.getBoolean("pass",false)
+        get()=p.getBoolean("pass",true)
         set(v){p.edit().putBoolean("pass",v).apply()}
+    var timed:Boolean
+        get()=p.getBoolean("timed",false)
+        set(v){p.edit().putBoolean("timed",v).apply()}
+    var minutes:Int
+        get()=p.getInt("minutes",15).coerceIn(5,60)
+        set(v){p.edit().putInt("minutes",v.coerceIn(5,60)).apply()}
+    var floatX:Float
+        get()=p.getFloat("floatX",0.98f).coerceIn(0f,1f)
+        set(v){p.edit().putFloat("floatX",v).apply()}
+    var floatY:Float
+        get()=p.getFloat("floatY",0.10f).coerceIn(0f,1f)
+        set(v){p.edit().putFloat("floatY",v).apply()}
     var color:Int
         get()=p.getInt("color",Color.BLACK) or 0xff000000.toInt()
         set(v){p.edit().putInt("color",v or 0xff000000.toInt()).apply()}
