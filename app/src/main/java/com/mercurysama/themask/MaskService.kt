@@ -14,6 +14,7 @@ import android.os.Looper
 import android.os.SystemClock
 import java.util.UUID
 import android.widget.TextView
+import android.widget.LinearLayout
 import android.os.PowerManager
 import android.provider.Settings
 import android.view.*
@@ -49,6 +50,7 @@ class MaskService : Service() {
     private var registered=false
     private var notificationBlocked=false
     private var floating:View?=null
+    private var countdown:TextView?=null
     private lateinit var store:ReadingStore
     private var sessionId:String?=null
     private var clock:ReadingClock?=null
@@ -59,6 +61,7 @@ class MaskService : Service() {
         override fun run(){
             if(!active||ending)return
             checkpoint()
+            updateCountdown()
             if(clock?.expired==true){finishSession(true);return}
             handler.postDelayed(this,1000)
         }
@@ -165,15 +168,41 @@ class MaskService : Service() {
         val nav=systemDim(if(landscape)"navigation_bar_width" else "navigation_bar_height")
         return Box(0,top,(d.widthPixels-if(landscape)nav else 0).coerceAtLeast(1),(d.heightPixels-top-if(landscape)0 else nav).coerceAtLeast(1))
     }
+    private fun timerVisible()=active&&clock?.limitMs!=null
     private fun floatingBox():Box {
-        val d=minOf(dp(44),area.w,area.h)
-        return Box(area.x+((area.w-d)*prefs.floatX).toInt(),area.y+((area.h-d)*prefs.floatY).toInt(),d,d)
+        val h=minOf(dp(44),area.w,area.h)
+        val w=if(timerVisible())minOf(dp(104),area.w) else h
+        return Box(area.x+((area.w-w)*prefs.floatX).toInt(),area.y+((area.h-h)*prefs.floatY).toInt(),w,h)
+    }
+    private fun updateCountdown(){
+        val c=clock?:return
+        val label=remainingLabel(c.limitMs,c.elapsed)?:return
+        countdown?.text=label
+        floating?.contentDescription="Ocultar máscara. Tiempo restante $label"
     }
     private fun attachFloating(){
-        val button=TextView(this).apply{
-            text=if(active)"Ⅱ" else "▶";textSize=21f;gravity=Gravity.CENTER;setTextColor(Color.WHITE)
-            background=GradientDrawable().apply{shape=GradientDrawable.OVAL;setColor(0xffa92d37.toInt());setStroke(dp(1),Color.WHITE)}
+        val timed=timerVisible()
+        val button=LinearLayout(this).apply{
+            orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER
+            background=GradientDrawable().apply{
+                if(timed){shape=GradientDrawable.RECTANGLE;cornerRadius=dp(22).toFloat()}else shape=GradientDrawable.OVAL
+                setColor(0xffa92d37.toInt());setStroke(dp(1),Color.WHITE)
+            }
             contentDescription=if(active)"Ocultar máscara" else "Mostrar máscara"
+            val icon=TextView(this@MaskService).apply{
+                text=if(active)"Ⅱ" else "▶";textSize=21f;gravity=Gravity.CENTER;setTextColor(Color.WHITE)
+                importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+            addView(icon,LinearLayout.LayoutParams(0,-1,1f))
+            if(timed){
+                val timer=TextView(this@MaskService).apply{
+                    setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP,13f)
+                    typeface=android.graphics.Typeface.MONOSPACE;gravity=Gravity.CENTER
+                    setTextColor(Color.WHITE);setSingleLine(true)
+                    importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                }
+                addView(timer,LinearLayout.LayoutParams(0,-1,1f));countdown=timer
+            }
             var startX=0f;var startY=0f;var baseX=0f;var baseY=0f;var moved=false
             setOnClickListener{if(active)arm() else show()}
             setOnTouchListener{v,e->
@@ -183,9 +212,9 @@ class MaskService : Service() {
                         val dx=e.rawX-startX;val dy=e.rawY-startY
                         if(kotlin.math.abs(dx)+kotlin.math.abs(dy)>ViewConfiguration.get(this@MaskService).scaledTouchSlop)moved=true
                         if(moved){
-                            val d=floatingBox().w
-                            prefs.floatX=(baseX+dx/(area.w-d).coerceAtLeast(1)).coerceIn(0f,1f)
-                            prefs.floatY=(baseY+dy/(area.h-d).coerceAtLeast(1)).coerceIn(0f,1f)
+                            val box=floatingBox()
+                            prefs.floatX=(baseX+dx/(area.w-box.w).coerceAtLeast(1)).coerceIn(0f,1f)
+                            prefs.floatY=(baseY+dy/(area.h-box.h).coerceAtLeast(1)).coerceIn(0f,1f)
                             try{position(v,floatingBox(),true,MaskGeometry.floatingAlpha(active))}catch(_:RuntimeException){pause();stopSelf()}
                         };true
                     }
@@ -195,7 +224,7 @@ class MaskService : Service() {
                 }
             }
         }
-        floating=button;position(button,floatingBox(),true,MaskGeometry.floatingAlpha(active))
+        floating=button;position(button,floatingBox(),true,MaskGeometry.floatingAlpha(active));if(timed)updateCountdown()
     }
     private fun arm(){
         if(ending)return
@@ -284,7 +313,7 @@ class MaskService : Service() {
         }catch(_:RuntimeException){pause();stopSelf();return false}
     }
     private fun removeWindows(){
-        floating?.let{if(it.parent!=null)runCatching{wm.removeViewImmediate(it)}};floating=null
+        floating?.let{if(it.parent!=null)runCatching{wm.removeViewImmediate(it)}};floating=null;countdown=null
         handles.forEach{if(it.parent!=null)runCatching{wm.removeViewImmediate(it)}}
         handles.clear();dragOwner=null
         panels.forEach{if(it.parent!=null)runCatching{wm.removeViewImmediate(it)}}

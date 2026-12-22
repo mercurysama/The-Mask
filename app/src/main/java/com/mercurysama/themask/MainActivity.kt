@@ -52,7 +52,7 @@ class MainActivity : Activity() {
         label("Modo de interacción",20f)
         val mode=Switch(this).apply { text="Pantalla interactiva";isChecked=prefs.pass;setTextColor(Color.WHITE);root.addView(this) }
         val explain=label("")
-        fun modeLabel(){explain.text=if(prefs.pass) "Los gestos atraviesan los paneles translúcidos. Android limita su opacidad." else "Las zonas oscuras bloquean los toques; la franja despejada los deja pasar."}
+        fun modeLabel(){explain.text=if(prefs.pass) "Los gestos atraviesan los paneles translúcidos. Si tu lector tiene desplazamiento continuo, desliza el texto sin mover la guía. Android limita la opacidad." else "Las zonas oscuras bloquean los toques; la franja despejada los deja pasar."}
         modeLabel()
         mode.setOnCheckedChangeListener{_,checked->prefs.pass=checked;modeLabel()}
         fun slider(title:String,lo:Int,hi:Int,initial:Int,unit:String,change:(Int)->Unit){
@@ -153,7 +153,7 @@ class MainActivity : Activity() {
         if(!::history.isInitialized)return
         history.removeAllViews()
         fun line(s:String):TextView=TextView(this).apply{text=s;textSize=15f;setTextColor(Color.WHITE);setPadding(0,dp(5),0,dp(5))}
-        val days=store.days();val top=days.maxOf{it.cycles}.coerceAtLeast(1)
+        val days=store.days()
         val today=days.last();val yesterday=days[days.lastIndex-1]
         history.addView(line("Hoy: ${today.cycles} ciclos · ${readingDuration(today.elapsed)}"))
         history.addView(line("Ayer: ${yesterday.cycles} ciclos · ${readingDuration(yesterday.elapsed)}"))
@@ -169,7 +169,7 @@ class MainActivity : Activity() {
             row.addView(line("  $cycles"),LinearLayout.LayoutParams(dp(58),-2))
             history.addView(row)
         }
-        days.forEach{day->barRow(day.label.takeLast(5),day.cycles,top,57)}
+        history.addView(DailyCyclesChart(this,days),LinearLayout.LayoutParams(-1,dp(230)))
         history.addView(line("Ciclos por sesión · últimas 7"))
         val sessions=store.sessions()
         if(sessions.isEmpty())history.addView(line("Todavía no hay sesiones."))

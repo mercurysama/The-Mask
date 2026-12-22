@@ -1,14 +1,14 @@
 # The Mask
 
-Máscara de lectura flotante independiente para Android. Iteración 2 — 0.2.1 de prueba.
+Máscara de lectura flotante independiente para Android. Iteración 2 — 0.2.2 de prueba.
 
 ## Cómo probar
 
 1. Instala la APK de prueba en un teléfono Android 8.0 o superior.
 2. Abre The Mask y concede el permiso Mostrar sobre otras aplicaciones. En Android 13+ permite la notificación para disponer de los controles.
-3. Configura ancho, altura, color y opacidad. Activa el botón flotante; The Mask pasa al fondo sin oscurecer nada. Abre un lector PDF/EPUB o navegador, elige un libro y toca el botón rojo de reproducción. Arrastra el botón para cambiarlo de posición; al tocar pausa se oculta la máscara. El botón de pausa tiene una opacidad del 45 % durante la lectura y vuelve al 100 % al ocultarla.
+3. Configura ancho, altura, color y opacidad. Activa el botón flotante; The Mask pasa al fondo sin oscurecer nada. Abre un lector PDF/EPUB o navegador, elige un libro y toca el botón rojo de reproducción. Arrastra el botón para cambiarlo de posición; al tocar pausa se oculta la máscara. El botón de pausa tiene una opacidad del 45 % durante la lectura y vuelve al 100 % al ocultarla. Si la sesión usa temporizador, el control se divide en dos mitades: pausa y cuenta regresiva MM:SS.
 4. Elige uno, dos o tres puntos, todos a la misma altura y separados de la apertura. Arrastra cualquiera; al alcanzar el final y soltar, la guía vuelve arriba sin pasar página por sí sola. Los gestos en la franja libre se envían por Android directamente al lector. Activa opcionalmente «Mostrar últimas líneas» para extender la abertura hasta el borde inferior del área útil cuando sostienes la guía en el final. Al soltar, se restablece arriba con su altura normal. La opción está apagada por defecto.
-5. El modo interactivo es predeterminado para instalaciones nuevas; las preferencias explícitas anteriores se conservan. En modo concentrado los paneles bloquean los toques. En modo interactivo los paneles son no táctiles y su opacidad se limita según el sistema (el punto rojo sigue recibiendo su propio gesto).
+5. El modo interactivo permite deslizar el texto por debajo de la máscara sin desplazarla en lectores con lectura continua; este gesto no cuenta como ciclo de guía. Es predeterminado para instalaciones nuevas; las preferencias explícitas anteriores se conservan. En modo concentrado los paneles bloquean los toques. En modo interactivo los paneles son no táctiles y su opacidad se limita según el sistema (el punto rojo sigue recibiendo su propio gesto).
 6. Pausa o finaliza desde la notificación; al bloquear la pantalla se pausa y no vuelve a mostrarse hasta activarla manualmente.
 7. Comprueba rotación, cambio de app, cierre y reapertura. La aplicación recuerda los ajustes, las sesiones y los ciclos, no el texto ni los documentos del lector.
 
@@ -19,7 +19,7 @@ El sistema o la aplicación que queda debajo puede bloquear las superposiciones 
 - Un ciclo se acredita únicamente al alcanzar el límite inferior y soltar tras un desplazamiento hacia abajo. Los tres puntos comparten contador; cancelar o soltar a media página no suma. No equivale necesariamente a una página.
 - La sesión empieza al mostrar la máscara. El reloj monotónico cuenta únicamente el tiempo visible; ocultarla, bloquear el teléfono o entrar en ajustes lo pausa. Volver a mostrarla continúa esa sesión.
 - Temporizador opcional (apagado por defecto, 5–60 minutos, inicial 15). Se configura antes de una nueva sesión; al llegar al límite, se detiene la máscara y una notificación abre el resumen. No cierra ni modifica el lector.
-- Finalizar desde ajustes o la notificación permite consultar el resumen, los totales de hoy y ayer, un gráfico de siete días y sesiones recientes. SQLite local conserva cada ciclo y los incrementos de tiempo por segundo; un cierre forzoso no puede mostrar diálogos pero conserva los últimos incrementos confirmados.
+- Finalizar desde ajustes o la notificación permite consultar el resumen, los totales de hoy y ayer, una gráfica de líneas de siete días (X: día, Y: ciclos) y sesiones recientes. SQLite local conserva cada ciclo y los incrementos de tiempo por segundo; un cierre forzoso no puede mostrar diálogos pero conserva los últimos incrementos confirmados.
 - Los tiempos se asignan al día local, incluso al cruzar medianoche. El programa no lee el libro, no intenta identificar el lector y no requiere red.
 
 ## Arquitectura

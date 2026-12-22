@@ -31,3 +31,23 @@ fun dailySlices(endWallMs:Long,elapsedMs:Long,zone:ZoneId):List<DaySlice>{
     }
     return result
 }
+
+/** Rounded up so the visible counter does not show zero before the limit. */
+fun remainingLabel(limitMs:Long?,elapsedMs:Long):String? {
+    val limit=limitMs?:return null
+    val rest=(limit-elapsedMs.coerceIn(0,limit)).coerceAtLeast(0)
+    val seconds=rest/1000+if(rest%1000>0)1 else 0
+    return String.format(java.util.Locale.ROOT,"%02d:%02d",seconds/60,seconds%60)
+}
+
+/** Integer scale, never zero height; at most four major grid intervals. */
+data class CycleAxis(val step:Long,val ceiling:Long){
+    fun fraction(value:Long):Float=(value.coerceIn(0,ceiling).toDouble()/ceiling).toFloat()
+}
+fun cycleAxis(values:List<Long>):CycleAxis{
+    val peak=(values.maxOrNull()?:0L).coerceAtLeast(1L)
+    val step=peak/4+if(peak%4L>0)1 else 0
+    val intervals=peak/step+if(peak%step>0)1 else 0
+    val ceiling=if(step>Long.MAX_VALUE/intervals)Long.MAX_VALUE else step*intervals
+    return CycleAxis(step,ceiling)
+}

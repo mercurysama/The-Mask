@@ -28,6 +28,26 @@ class ReadingSessionTest {
         assertEquals(listOf(DaySlice("2026-12-21",3000),DaySlice("2026-12-22",2000)),dailySlices(end,5000,ZoneId.of("America/Mexico_City")))
         assertTrue(dailySlices(end,0,ZoneId.of("America/Mexico_City")).isEmpty())
     }
+    @Test fun timerLabelUsesRemainingActiveTime(){
+        assertNull(remainingLabel(null,0))
+        assertEquals("60:00",remainingLabel(3_600_000,0))
+        assertEquals("15:00",remainingLabel(900_000,1))
+        assertEquals("14:59",remainingLabel(900_000,1000))
+        assertEquals("00:01",remainingLabel(300_000,299_999))
+        assertEquals("00:00",remainingLabel(300_000,300_100))
+        val c=ReadingClock(900_000);c.resume(5_000);c.pause(65_000)
+        c.checkpoint(200_000)
+        assertEquals("14:00",remainingLabel(c.limitMs,c.elapsed))
+    }
+    @Test fun dailyLineScaleHandlesZeroAndVariableCounts(){
+        assertEquals(CycleAxis(1,1),cycleAxis(List(7){0L}))
+        val a=cycleAxis(listOf(0L,2L,9L,0L,30L,11L,2L))
+        assertEquals(CycleAxis(8,32),a)
+        assertEquals(0f,a.fraction(0),0.0001f)
+        assertEquals(0.9375f,a.fraction(30),0.0001f)
+        assertEquals(1f,a.fraction(32),0.0001f)
+        assertTrue(cycleAxis(listOf(Long.MAX_VALUE)).ceiling>0)
+    }
     @Test fun cycleOnlyOnValidRelease(){
         assertTrue(MaskGeometry.completedCycle(1f,100,true,true))
         assertFalse(MaskGeometry.completedCycle(0.9f,100,true,true))
