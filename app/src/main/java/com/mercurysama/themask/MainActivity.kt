@@ -43,6 +43,11 @@ class MainActivity : Activity() {
         fun label(s:String,size:Float=16f)=TextView(this).apply{text=s;textSize=size;setTextColor(Color.WHITE);setPadding(0,dp(8),0,dp(6));root.addView(this)}
         fun button(s:String,action:()->Unit)=Button(this).apply{text=s;setOnClickListener{action()};root.addView(this)}
         label("THE MASK",32f)
+        @Suppress("DEPRECATION")
+        val info=packageManager.getPackageInfo(packageName,0)
+        @Suppress("DEPRECATION")
+        val code=if(Build.VERSION.SDK_INT>=28)info.longVersionCode else info.versionCode.toLong()
+        label("Versión ${info.versionName} · compilación $code",13f)
         label("Una guía para leer en cualquier lector compatible.",16f)
         status=label("")
         button("Permitir mostrar sobre otras apps") { permission() }
@@ -74,7 +79,7 @@ class MainActivity : Activity() {
         val timed=Switch(this).apply{text="Temporizador";isChecked=prefs.timed;setTextColor(Color.WHITE);root.addView(this)}
         timed.setOnCheckedChangeListener{_,checked->prefs.timed=checked}
         slider("Tiempo de lectura",5,60,prefs.minutes," min"){prefs.minutes=it}
-        label("El tiempo y los ciclos se registran mientras la máscara está visible, con o sin temporizador. Los ajustes de tiempo se aplican a la próxima sesión.")
+        label("El tiempo y los ciclos se registran mientras la máscara está visible, con o sin temporizador. Toca dos veces el botón flotante durante la lectura para apagar el temporizador o reiniciarlo desde el tiempo configurado, sin ocultar la máscara.")
         label("Puntos rojos",20f)
         val choices=RadioGroup(this).apply { orientation=RadioGroup.HORIZONTAL;root.addView(this) }
         for(n in 1..3){

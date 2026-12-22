@@ -5,14 +5,23 @@ import java.time.ZoneId
 import java.time.LocalDate
 
 /** Monotonic active time; wall time is used only to assign the daily buckets. */
-class ReadingClock(val limitMs:Long?) {
+class ReadingClock(initialLimitMs:Long?) {
+    var limitMs:Long?=initialLimitMs;private set
+    private var timerStart=0L
+    val timerElapsed get()=(elapsed-timerStart).coerceAtLeast(0)
+    /** Caller checkpoints first, preserving all reading time before toggling. */
+    fun toggleTimer(durationMs:Long){
+        require(durationMs>0)
+        limitMs=if(limitMs==null)durationMs else null
+        timerStart=elapsed
+    }
     var elapsed=0L;private set
     private var since:Long?=null
-    val expired get()=limitMs!=null&&elapsed>=limitMs
+    val expired get()=limitMs?.let{timerElapsed>=it}?:false
     fun resume(now:Long){if(since==null&&!expired)since=now}
     fun checkpoint(now:Long):Long {
         val start=since?:return 0
-        val delta=(now-start).coerceAtLeast(0).coerceAtMost((limitMs?.minus(elapsed))?:Long.MAX_VALUE)
+        val delta=(now-start).coerceAtLeast(0).coerceAtMost((limitMs?.minus(timerElapsed))?:Long.MAX_VALUE)
         elapsed+=delta;since=maxOf(now,start)
         return delta
     }

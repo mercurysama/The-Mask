@@ -12,9 +12,15 @@ import android.os.IBinder
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import java.util.UUID
 import android.widget.TextView
 import android.widget.LinearLayout
+import android.widget.Button
+import android.widget.ScrollView
+import android.widget.Toast
 import android.os.PowerManager
 import android.provider.Settings
 import android.view.*
@@ -31,7 +37,7 @@ class MaskService : Service() {
         private const val CHANNEL="reading_mask"
         private const val ID=23
         private const val RESULT_ID=24
-        private const val RESULT_CHANNEL="reading_results"
+        private const val RESULT_CHANNEL="reading_results_silent"
         @Volatile var running=false; private set
         @Volatile var active=false; private set
     }
@@ -51,6 +57,11 @@ class MaskService : Service() {
     private var notificationBlocked=false
     private var floating:View?=null
     private var countdown:TextView?=null
+    private var pendingTap:Runnable?=null
+    private var resultWindow:View?=null
+    private data class Result(val elapsed:Long,val cycles:Long,val days:List<ReadingTotal>)
+    private var result:Result?=null
+    private var continueUntimed=false
     private lateinit var store:ReadingStore
     private var sessionId:String?=null
     private var clock:ReadingClock?=null
@@ -78,7 +89,8 @@ class MaskService : Service() {
     private fun startReading(){
         if(sessionId==null){
             sessionId=UUID.randomUUID().toString()
-            clock=ReadingClock(if(prefs.timed)prefs.minutes*60_000L else null)
+            clock=ReadingClock(if(prefs.timed&&!continueUntimed)prefs.minutes*60_000L else null)
+            continueUntimed=false
             cycles=0
             store.start(sessionId!!,System.currentTimeMillis())
         }
@@ -91,13 +103,55 @@ class MaskService : Service() {
         checkpoint(paused=true);handler.removeCallbacks(ticker)
         removeWindows();active=false
         if(sessionId!=null){
-            val total=store.days().last()
-            val summary="${readingDuration(clock?.elapsed?:0)} · $cycles ciclos · Hoy: ${total.cycles}"
+            val days=store.days()
+            val summary=Result(clock?.elapsed?:0,cycles,days)
+            val text="${readingDuration(summary.elapsed)} · $cycles ciclos · Hoy: ${days.last().cycles}"
             val open=PendingIntent.getActivity(this,12,Intent(this,MainActivity::class.java).setAction(SUMMARY).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-            if(timed)nm.notify(RESULT_ID,Notification.Builder(this,RESULT_CHANNEL).setSmallIcon(R.drawable.ic_mask).setContentTitle("Tiempo de lectura cumplido").setContentText(summary).setStyle(Notification.BigTextStyle().bigText(summary)).setContentIntent(open).setAutoCancel(true).setVisibility(Notification.VISIBILITY_PRIVATE).build())
+            if(timed){
+                vibrateComplete()
+                nm.notify(RESULT_ID,Notification.Builder(this,RESULT_CHANNEL).setSmallIcon(R.drawable.ic_mask).setContentTitle("Tiempo de lectura cumplido").setContentText(text).setStyle(Notification.BigTextStyle().bigText(text)).setContentIntent(open).setAutoCancel(true).setVisibility(Notification.VISIBILITY_PRIVATE).build())
+                // End this session, then leave an explicit result on top of the reader.
+                sessionId=null;clock=null;cycles=0;continueUntimed=true;ending=false
+                val power=getSystemService(PowerManager::class.java)
+                val keyguard=getSystemService(KeyguardManager::class.java)
+                if(power.isInteractive&&!keyguard.isKeyguardLocked&&Settings.canDrawOverlays(this)){
+                    result=summary
+                    if(showResult(summary)){publish();return}
+                }
+            }
         }
-        sendBroadcast(Intent(SUMMARY).setPackage(packageName))
-        stopSelf()
+        sendBroadcast(Intent(SUMMARY).setPackage(packageName));stopSelf()
+    }
+    @Suppress("DEPRECATION")
+    private fun vibrateComplete(){
+        runCatching{
+            val vibrator=if(Build.VERSION.SDK_INT>=31)getSystemService(VibratorManager::class.java).defaultVibrator
+                else getSystemService(Vibrator::class.java)
+            if(vibrator.hasVibrator())vibrator.vibrate(VibrationEffect.createOneShot(280,VibrationEffect.DEFAULT_AMPLITUDE))
+        }
+    }
+    private fun showResult(summary:Result):Boolean{
+        return try{
+            area=displayArea()
+            val w=(area.w-dp(24)).coerceAtLeast(1).coerceAtMost(dp(420))
+            val h=(area.h-dp(24)).coerceAtLeast(1).coerceAtMost(dp(410))
+            val body=LinearLayout(this).apply{
+                orientation=LinearLayout.VERTICAL;setPadding(dp(16),dp(12),dp(16),dp(12))
+                background=GradientDrawable().apply{setColor(0xff202023.toInt());cornerRadius=dp(16).toFloat();setStroke(dp(1),0xffef5350.toInt())}
+            }
+            fun label(t:String,size:Float){body.addView(TextView(this).apply{text=t;textSize=size;setTextColor(Color.WHITE);setPadding(0,dp(4),0,dp(4));gravity=Gravity.CENTER})}
+            label("Tiempo cumplido",22f)
+            label("${summary.cycles} ciclos · ${readingDuration(summary.elapsed)}",18f)
+            label("Hoy: ${summary.days.last().cycles} ciclos · últimos 7 días",14f)
+            body.addView(DailyCyclesChart(this,summary.days),LinearLayout.LayoutParams(-1,dp(220)))
+            body.addView(Button(this).apply{text="Cerrar";setOnClickListener{
+                nm.cancel(RESULT_ID);removeWindows();result=null;arm()
+            }},LinearLayout.LayoutParams(-1,dp(48)))
+            val scroll=ScrollView(this).apply{setBackgroundColor(0xff202023.toInt());addView(body)}
+            resultWindow=scroll
+            position(scroll,Box(area.x+(area.w-w)/2,area.y+(area.h-h)/2,w,h),true,1f)
+            true
+        }catch(_:RuntimeException){removeWindows();result=null;false}
     }
     private val lockReceiver=object:BroadcastReceiver(){
         override fun onReceive(context:Context,intent:Intent){if(intent.action==Intent.ACTION_SCREEN_OFF)pause()}
@@ -107,7 +161,7 @@ class MaskService : Service() {
         super.onCreate()
         prefs=Prefs(this);store=ReadingStore(this);wm=getSystemService(WindowManager::class.java);nm=getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL,"Control de la máscara",NotificationManager.IMPORTANCE_LOW))
-        nm.createNotificationChannel(NotificationChannel(RESULT_CHANNEL,"Fin de sesión de lectura",NotificationManager.IMPORTANCE_DEFAULT))
+        nm.createNotificationChannel(NotificationChannel(RESULT_CHANNEL,"Fin de sesión de lectura",NotificationManager.IMPORTANCE_LOW).apply{setSound(null,null);enableVibration(false)})
         val filter=IntentFilter(Intent.ACTION_SCREEN_OFF)
         if(Build.VERSION.SDK_INT>=33)registerReceiver(lockReceiver,filter,Context.RECEIVER_NOT_EXPORTED) else {
             @Suppress("DEPRECATION") registerReceiver(lockReceiver,filter)
@@ -143,9 +197,9 @@ class MaskService : Service() {
         val open=PendingIntent.getActivity(this,9,Intent(this,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         return Notification.Builder(this,CHANNEL)
             .setSmallIcon(R.drawable.ic_mask).setContentTitle("The Mask")
-            .setContentText(if(active)"Guía visible · toca para configurar" else if(floating!=null)"Abre tu libro y toca el botón flotante" else "Guía pausada")
+            .setContentText(if(active)"Guía visible · toca para configurar" else if(resultWindow!=null)"Tiempo cumplido · consulta el resumen" else if(floating!=null)"Abre tu libro y toca el botón flotante" else "Guía pausada")
             .setContentIntent(open).setOngoing(true).setVisibility(Notification.VISIBILITY_PRIVATE)
-            .addAction(Notification.Action.Builder(null,if(active||floating!=null)"Pausar" else "Activar botón",pi(if(active||floating!=null)PAUSE else ARM,10)).build())
+            .addAction(Notification.Action.Builder(null,if(active||floating!=null||resultWindow!=null)"Pausar" else "Activar botón",pi(if(active||floating!=null||resultWindow!=null)PAUSE else ARM,10)).build())
             .addAction(Notification.Action.Builder(null,"Cerrar",close).build()).build()
     }
     private fun publish(){if(foreground&&!notificationBlocked)nm.notify(ID,notification())}
@@ -176,9 +230,22 @@ class MaskService : Service() {
     }
     private fun updateCountdown(){
         val c=clock?:return
-        val label=remainingLabel(c.limitMs,c.elapsed)?:return
+        val label=remainingLabel(c.limitMs,c.timerElapsed)?:return
         countdown?.text=label
         floating?.contentDescription="Ocultar máscara. Tiempo restante $label"
+    }
+    private fun cancelTap(){pendingTap?.let{handler.removeCallbacks(it)};pendingTap=null}
+    private fun toggleTimer(){
+        if(!active||ending)return
+        val c=clock?:return
+        checkpoint()
+        if(c.expired){finishSession(true);return}
+        c.toggleTimer(prefs.minutes*60_000L)
+        floating?.let{if(it.parent!=null)runCatching{wm.removeViewImmediate(it)}};floating=null;countdown=null
+        try{
+            attachFloating()
+            Toast.makeText(this,if(c.limitMs==null)"Temporizador desactivado" else "Temporizador reiniciado",Toast.LENGTH_SHORT).show()
+        }catch(_:RuntimeException){pause();stopSelf()}
     }
     private fun attachFloating(){
         val timed=timerVisible()
@@ -203,11 +270,11 @@ class MaskService : Service() {
                 }
                 addView(timer,LinearLayout.LayoutParams(0,-1,1f));countdown=timer
             }
-            var startX=0f;var startY=0f;var baseX=0f;var baseY=0f;var moved=false
+            var startX=0f;var startY=0f;var baseX=0f;var baseY=0f;var moved=false;var secondTap=false
             setOnClickListener{if(active)arm() else show()}
             setOnTouchListener{v,e->
                 when(e.actionMasked){
-                    MotionEvent.ACTION_DOWN->{startX=e.rawX;startY=e.rawY;baseX=prefs.floatX;baseY=prefs.floatY;moved=false;true}
+                    MotionEvent.ACTION_DOWN->{secondTap=pendingTap!=null;cancelTap();startX=e.rawX;startY=e.rawY;baseX=prefs.floatX;baseY=prefs.floatY;moved=false;true}
                     MotionEvent.ACTION_MOVE->{
                         val dx=e.rawX-startX;val dy=e.rawY-startY
                         if(kotlin.math.abs(dx)+kotlin.math.abs(dy)>ViewConfiguration.get(this@MaskService).scaledTouchSlop)moved=true
@@ -218,8 +285,16 @@ class MaskService : Service() {
                             try{position(v,floatingBox(),true,MaskGeometry.floatingAlpha(active))}catch(_:RuntimeException){pause();stopSelf()}
                         };true
                     }
-                    MotionEvent.ACTION_UP->{if(!moved)v.performClick();true}
-                    MotionEvent.ACTION_CANCEL->true
+                    MotionEvent.ACTION_UP->{
+                        if(!moved){
+                            if(secondTap){if(active)toggleTimer() else v.performClick()}
+                            else{
+                                val action=Runnable{pendingTap=null;if(floating===v)v.performClick()}
+                                pendingTap=action;handler.postDelayed(action,ViewConfiguration.getDoubleTapTimeout().toLong())
+                            }
+                        };true
+                    }
+                    MotionEvent.ACTION_CANCEL->{cancelTap();true}
                     else->true
                 }
             }
@@ -229,7 +304,7 @@ class MaskService : Service() {
     private fun arm(){
         if(ending)return
         checkpoint(paused=true);handler.removeCallbacks(ticker)
-        removeWindows();active=false;area=displayArea()
+        removeWindows();result=null;active=false;area=displayArea()
         if(clock?.expired==true){finishSession(true);return}
         try{attachFloating();publish()}catch(_:RuntimeException){pause();stopSelf()}
     }
@@ -313,16 +388,17 @@ class MaskService : Service() {
         }catch(_:RuntimeException){pause();stopSelf();return false}
     }
     private fun removeWindows(){
+        cancelTap();resultWindow?.let{if(it.parent!=null)runCatching{wm.removeViewImmediate(it)}};resultWindow=null
         floating?.let{if(it.parent!=null)runCatching{wm.removeViewImmediate(it)}};floating=null;countdown=null
         handles.forEach{if(it.parent!=null)runCatching{wm.removeViewImmediate(it)}}
         handles.clear();dragOwner=null
         panels.forEach{if(it.parent!=null)runCatching{wm.removeViewImmediate(it)}}
         panels.clear()
     }
-    private fun pause(){checkpoint(paused=true);handler.removeCallbacks(ticker);removeWindows();active=false;publish();if(!ending&&clock?.expired==true)finishSession(true)}
+    private fun pause(){checkpoint(paused=true);handler.removeCallbacks(ticker);removeWindows();result=null;active=false;publish();if(!ending&&clock?.expired==true)finishSession(true)}
     override fun onConfigurationChanged(newConfig:Configuration){
         super.onConfigurationChanged(newConfig)
-        if(active)show() else if(floating!=null)arm()
+        if(active)show() else if(floating!=null)arm() else if(resultWindow!=null){val old=result;removeWindows();if(old!=null&&!showResult(old))stopSelf()}
     }
     override fun onDestroy(){
         handler.removeCallbacks(ticker);checkpoint(paused=true);active=false;running=false;removeWindows();store.close()

@@ -39,6 +39,27 @@ class ReadingSessionTest {
         c.checkpoint(200_000)
         assertEquals("14:00",remainingLabel(c.limitMs,c.elapsed))
     }
+    @Test fun togglingTimerKeepsReadingTotalsAndRestartsFullDuration(){
+        val c=ReadingClock(300_000);c.resume(0)
+        assertEquals(120_000L,c.checkpoint(120_000))
+        c.toggleTimer(300_000)
+        assertNull(c.limitMs)
+        assertEquals(600_000L,c.checkpoint(720_000))
+        assertEquals(720_000L,c.elapsed);assertFalse(c.expired)
+        c.toggleTimer(300_000)
+        assertEquals("05:00",remainingLabel(c.limitMs,c.timerElapsed))
+        c.pause(780_000);c.resume(900_000)
+        assertEquals("04:00",remainingLabel(c.limitMs,c.timerElapsed))
+        assertEquals(240_000L,c.checkpoint(1_200_000))
+        assertTrue(c.expired);assertEquals(1_020_000L,c.elapsed)
+    }
+    @Test fun enablesTimerInUntimedReadingWithoutResettingSession(){
+        val c=ReadingClock(null);c.resume(0);c.checkpoint(900_000)
+        c.toggleTimer(300_000)
+        assertEquals(900_000L,c.elapsed)
+        assertEquals(0L,c.timerElapsed)
+        assertEquals("05:00",remainingLabel(c.limitMs,c.timerElapsed))
+    }
     @Test fun dailyLineScaleHandlesZeroAndVariableCounts(){
         assertEquals(CycleAxis(1,1),cycleAxis(List(7){0L}))
         val a=cycleAxis(listOf(0L,2L,9L,0L,30L,11L,2L))
