@@ -2,6 +2,13 @@
 
 Máscara de lectura flotante independiente para Android. Iteración 2 — 0.2.4 de prueba (compilación 8). Basada en 0.2.3, sin el servicio de accesibilidad experimental.
 
+## Descarga y apoyo
+
+- [The Mask 0.2.4 — APK preliminar (Android 8.0+)](https://github.com/mercurysama/The-Mask/releases/tag/v0.2.4)
+- [Apoyar el desarrollo por PayPal](https://paypal.me/mercurysama)
+
+Versión preliminar, no una publicación estable ni una aplicación de Google Play. La APK publicada está firmada con una clave de distribución propia. Android no permite actualizar directamente desde las compilaciones de pruebas con otra firma: no desinstales una instalación anterior si quieres conservar sus estadísticas. No incluye el servicio experimental de Accesibilidad ni simula pulsaciones. El cambio de página sigue siendo manual. No desactives las protecciones de Android para instalarla.
+
 ## Cómo probar
 
 1. Instala la APK de prueba en un teléfono Android 8.0 o superior.
