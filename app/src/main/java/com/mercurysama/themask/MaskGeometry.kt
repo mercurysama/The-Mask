@@ -4,7 +4,7 @@ data class Box(val x: Int, val y: Int, val w: Int, val h: Int)
 data class MaskLayout(val aperture: Box, val panels: List<Box>, val guides: List<Box>, val travel: Int)
 object MaskGeometry {
     fun layout(area: Box, center: Float, widthRatio: Float, heightPx: Int, handlePx: Int,
-               points: Int = 1, gapPx: Int = 0): MaskLayout {
+               points: Int = 1, gapPx: Int = 0, extendAtBottom:Boolean = false): MaskLayout {
         val w=area.w.coerceAtLeast(1);val h=area.h.coerceAtLeast(1)
         val n=points.coerceIn(1,minOf(3,w))
         // Leave space below the clear band for the guide, including at the last line.
@@ -20,8 +20,10 @@ object MaskGeometry {
         val safeFractions=if(d*n>w*0.75f)List(n){(it+0.5f)/n}else fractions
         fun box(a:Int,b:Int,c:Int,e:Int)=Box(area.x+a,area.y+b,c,e)
         val guides=safeFractions.map{box((w*it-d/2f).toInt().coerceIn(0,w-d),gy,d,d)}
-        return MaskLayout(box(x,y,aw,ah),listOf(box(0,0,w,y),box(0,y+ah,w,h-y-ah),
-            box(0,y,x,ah),box(x+aw,y,w-x-aw,ah)),guides,travel)
+        // Only the aperture extends; drag limits and guide anchors remain unchanged.
+        val visibleHeight=if(extendAtBottom&&travel>0&&center>=1f)h-y else ah
+        return MaskLayout(box(x,y,aw,visibleHeight),listOf(box(0,0,w,y),box(0,y+visibleHeight,w,h-y-visibleHeight),
+            box(0,y,x,visibleHeight),box(x+aw,y,w-x-aw,visibleHeight)),guides,travel)
     }
     fun drag(start:Float,delta:Float,travel:Int):Float =
         if(travel<=0)0f else (start+delta/travel).coerceIn(0f,1f)
@@ -31,6 +33,8 @@ object MaskGeometry {
 
     fun finish(position:Float,travel:Int,movedDown:Boolean,released:Boolean):Float =
         if(completedCycle(position,travel,movedDown,released))0f else position.coerceIn(0f,1f)
+
+    fun floatingAlpha(reading:Boolean):Float=if(reading)0.45f else 1f
 
     fun alpha(requested:Float, pass:Boolean, limit:Float):Float =
         if(pass) requested.coerceIn(0f,1f).coerceAtMost((limit-0.01f).coerceIn(0f,1f)) else requested.coerceIn(0f,1f)

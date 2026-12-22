@@ -21,6 +21,9 @@ class Prefs(context: Context) {
     var pass:Boolean
         get()=p.getBoolean("pass",true)
         set(v){p.edit().putBoolean("pass",v).apply()}
+    var extendBottom:Boolean
+        get()=p.getBoolean("extendBottom",false)
+        set(v){p.edit().putBoolean("extendBottom",v).apply()}
     var timed:Boolean
         get()=p.getBoolean("timed",false)
         set(v){p.edit().putBoolean("timed",v).apply()}

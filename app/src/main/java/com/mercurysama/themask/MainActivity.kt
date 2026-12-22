@@ -67,6 +67,9 @@ class MainActivity : Activity() {
         slider("Altura de franja",32,240,prefs.height," dp"){prefs.height=it}
         slider("Ancho de franja",60,100,prefs.width,"%"){prefs.width=it}
         slider("Opacidad",0,100,prefs.opacity,"%"){prefs.opacity=it}
+        val extend=Switch(this).apply{text="Mostrar últimas líneas";isChecked=prefs.extendBottom;setTextColor(Color.WHITE);root.addView(this)}
+        extend.setOnCheckedChangeListener{_,checked->prefs.extendBottom=checked}
+        label("Al llevar un punto hasta abajo, amplía la franja hasta el borde inferior mientras lo mantienes pulsado. Al soltar, vuelve arriba con su altura habitual.")
         label("Sesión de lectura",20f)
         val timed=Switch(this).apply{text="Temporizador";isChecked=prefs.timed;setTextColor(Color.WHITE);root.addView(this)}
         timed.setOnCheckedChangeListener{_,checked->prefs.timed=checked}

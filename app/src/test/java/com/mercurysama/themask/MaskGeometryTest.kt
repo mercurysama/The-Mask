@@ -42,6 +42,37 @@ class MaskGeometryTest {
             assertEquals(1f,MaskGeometry.finish(1f,0,true,true),0.0001f)
         }
     }
+    @Test fun bottomExtensionPreservesGuidesAndTravel(){
+        for(area in listOf(Box(0,24,400,800),Box(25,18,800,400)))
+            for(n in 1..3)for(w in listOf(0.6f,1f)){
+                val normal=MaskGeometry.layout(area,1f,w,80,40,n,4)
+                val expanded=MaskGeometry.layout(area,1f,w,80,40,n,4,true)
+                assertEquals(normal.guides,expanded.guides)
+                assertEquals(normal.travel,expanded.travel)
+                assertEquals(normal.aperture.y,expanded.aperture.y)
+                assertEquals(normal.aperture.w,expanded.aperture.w)
+                assertEquals(area.y+area.h,expanded.aperture.y+expanded.aperture.h)
+                assertEquals(0,expanded.panels[1].h)
+                assertEquals(area.w*area.h,expanded.aperture.w*expanded.aperture.h+expanded.panels.sumOf{it.w*it.h})
+                val all=expanded.panels+expanded.aperture
+                for(a in all.indices)for(b in a+1 until all.size){
+                    val p=all[a];val q=all[b]
+                    assertTrue(minOf(p.x+p.w,q.x+q.w)<=maxOf(p.x,q.x)||minOf(p.y+p.h,q.y+q.h)<=maxOf(p.y,q.y))
+                }
+                val reset=MaskGeometry.finish(1f,normal.travel,true,true)
+                assertTrue(MaskGeometry.completedCycle(1f,normal.travel,true,true))
+                assertEquals(0f,reset,0.0001f)
+                val top=MaskGeometry.layout(area,reset,w,80,40,n,4)
+                assertEquals(normal.aperture.h,top.aperture.h)
+                assertEquals(area.y,top.aperture.y)
+                assertEquals(MaskGeometry.layout(area,0.5f,w,80,40,n,4),
+                    MaskGeometry.layout(area,0.5f,w,80,40,n,4,true))
+            }
+    }
+    @Test fun floatingPauseOpacity(){
+        assertEquals(1f,MaskGeometry.floatingAlpha(false),0.0001f)
+        assertEquals(0.45f,MaskGeometry.floatingAlpha(true),0.0001f)
+    }
     @Test fun touchOpacityRespectsPlatform(){
         assertEquals(1f,MaskGeometry.alpha(1f,false,0.8f),0.0001f)
         assertTrue(MaskGeometry.alpha(1f,true,0.8f)<0.8f)

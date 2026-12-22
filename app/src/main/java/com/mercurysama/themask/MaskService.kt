@@ -186,7 +186,7 @@ class MaskService : Service() {
                             val d=floatingBox().w
                             prefs.floatX=(baseX+dx/(area.w-d).coerceAtLeast(1)).coerceIn(0f,1f)
                             prefs.floatY=(baseY+dy/(area.h-d).coerceAtLeast(1)).coerceIn(0f,1f)
-                            try{position(v,floatingBox(),true,1f)}catch(_:RuntimeException){pause();stopSelf()}
+                            try{position(v,floatingBox(),true,MaskGeometry.floatingAlpha(active))}catch(_:RuntimeException){pause();stopSelf()}
                         };true
                     }
                     MotionEvent.ACTION_UP->{if(!moved)v.performClick();true}
@@ -195,7 +195,7 @@ class MaskService : Service() {
                 }
             }
         }
-        floating=button;position(button,floatingBox(),true,1f)
+        floating=button;position(button,floatingBox(),true,MaskGeometry.floatingAlpha(active))
     }
     private fun arm(){
         if(ending)return
@@ -270,7 +270,7 @@ class MaskService : Service() {
         if(empty)lp.flags=lp.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
         if(view.parent==null)wm.addView(view,lp) else wm.updateViewLayout(view,lp)
     }
-    private fun geometry()=MaskGeometry.layout(area,center,prefs.width/100f,dp(prefs.height),dp(40),prefs.points,dp(4))
+    private fun geometry()=MaskGeometry.layout(area,center,prefs.width/100f,dp(prefs.height),dp(40),prefs.points,dp(4),extendAtBottom=prefs.extendBottom&&dragOwner!=null)
     private fun render():Boolean{
         if(!Settings.canDrawOverlays(this)){pause();stopSelf();return false}
         val maxAlpha=if(Build.VERSION.SDK_INT>=31)getSystemService(InputManager::class.java).maximumObscuringOpacityForTouch else 1f
